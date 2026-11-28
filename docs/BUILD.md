@@ -17,7 +17,7 @@ Environment overrides (all optional):
 | `EDGE_WORK` | `$WORK/edge` | pmbootstrap work tree for the image |
 | `PASSWORD` | `147147` | login password baked into the image |
 | `JOBS` | `nproc` | parallel build jobs |
-| `KERNEL_REBUILD` | `0` | `1` rebuilds the kernel (maintainers only) |
+| `KERNEL_REBUILD` | `0` | `1` rebuilds the kernel from the published source |
 
 ## What the build actually does
 
@@ -123,22 +123,24 @@ base tree is three files:
 `kernel/0001-*.patch` is that delta; `kernel/APKBUILD` and
 `kernel/config-postmarketos-qcom-msm8953.aarch64` are the recipe.
 
-The source tarball (`linux-postmarketos-qcom-msm8953-v7.1.3-rear-1080-rot.tar.gz`,
-sha512 `f31c3da1...`) is currently only on the maintainer's private gitea, so
-`KERNEL_REBUILD=1` is **not** a public path yet: it requires you to place that
-tarball in `kernel/` first. The supported build installs the pinned, signed
-kernel package instead.
+The source tarball is published as a GitHub Release asset:
 
-To rebuild once you have the tarball:
+- release: <https://github.com/scuderiapk/nura-fairphone3/releases/tag/kernel-7.1.3-r34>
+- file: `linux-postmarketos-qcom-msm8953-v7.1.3-rear-1080-rot.tar.gz`
+- sha512: `f31c3da116eecd97d4bb8bbaea17ca5aa7d5068e6998fde4260ebbe5140f0039a89abe1a153fb4cebdfe288990587393e3134e68e4656fbaf799afd6dbd5127a`
+
+The base commit named in the patch (`df130e50e7e4`) is not currently reachable
+in the public msm8953-mainline repository, so the tarball is the authoritative
+source snapshot. `KERNEL_REBUILD=1` fetches it with
+`scripts/fetch-kernel-source.sh` (which verifies the sha512 above), then:
 
 ```sh
-cp linux-postmarketos-qcom-msm8953-v7.1.3-rear-1080-rot.tar.gz kernel/
 KERNEL_REBUILD=1 ./scripts/build.sh
 ```
 
-This clones a stable (`v26.06`) pmaports tree, builds the kernel there (its
-`abuild` 2.x handles the source correctly, unlike edge's `abuild` 3.x), and
-then uses the freshly built package for the image.
+This clones a stable (`v26.06`) pmaports tree if needed, builds the kernel there
+(its `abuild` 2.x handles the source correctly, unlike edge's `abuild` 3.x), and
+uses the freshly built package for the image.
 
 ## Reproducibility notes
 

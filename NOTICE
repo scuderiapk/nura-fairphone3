@@ -17,4 +17,6 @@ Nura/pmaports snapshot (pmaports/pmaports-main.tar.gz):
     package-specific licences, see the individual APKBUILDs.
 
 The pinned kernel package (artifacts/) is included for reproducible builds and
-is distributed under GPL-2.0-only.
+is distributed under GPL-2.0-only. The corresponding source is published at
+<https://github.com/scuderiapk/nura-fairphone3/releases/tag/kernel-7.1.3-r34>
+(sha512 f31c3da1...); scripts/fetch-kernel-source.sh fetches and verifies it.

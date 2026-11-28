@@ -95,10 +95,11 @@ accept/       on-device acceptance test
 - **Fetched:** `pmbootstrap` (tag `v3.12.1`) and the binary packages from the
   Nura mirror. The mirror is a rolling edge snapshot, so package *versions*
   pulled at build time can move.
-- **Kernel source:** the r34 patch and APKBUILD are included, but the kernel
-  source tarball is not yet public. The supported path therefore installs the
-  pinned, signed kernel package. Rebuilding it from source is a maintainer
-  option (`KERNEL_REBUILD=1`), documented in `docs/BUILD.md`.
+- **Kernel source:** the r34 source tarball is published as a GitHub Release
+  asset (`kernel-7.1.3-r34`), with its sha512 checked by
+  `scripts/fetch-kernel-source.sh`. The default build installs the pinned
+  kernel package; set `KERNEL_REBUILD=1` to build the kernel from that public
+  source (`docs/BUILD.md`).
 
 ## Licence and credits
 

@@ -6,8 +6,9 @@
 #
 # Supported path (default): assemble the OS image from the pinned pmaports
 # snapshot, the pinned kernel package, and the userspace overlay.
-# Maintainer-only: KERNEL_REBUILD=1 rebuilds the kernel from source; it needs
-# the r34 source tarball placed in kernel/ (see kernel/README.md).
+# Optional: KERNEL_REBUILD=1 rebuilds the kernel from source. The pinned
+# source tarball is fetched from the project's GitHub release and verified
+# (see kernel/README.md).
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -63,7 +64,8 @@ grep -q '^channel=edge' "$EDGE_APORTS/pmaports.cfg" || die "unexpected pmaports 
 # --------------------------------------------------------------------------
 log "2/7 kernel package ($KREL)"
 if [ "$KERNEL_REBUILD" = 1 ]; then
-    [ -f "$REPO/kernel/$KSRC_TARBALL" ] || die "KERNEL_REBUILD=1 needs kernel/$KSRC_TARBALL"
+    "$REPO/scripts/fetch-kernel-source.sh"
+    [ -f "$REPO/kernel/$KSRC_TARBALL" ] || die "missing kernel/$KSRC_TARBALL after fetch"
     [ -d "$QCOM_APORTS" ] || git clone --depth 1 -b v26.06 \
         https://gitlab.postmarketos.org/postMarketOS/pmaports.git "$QCOM_APORTS"
     mkdir -p "$QCOM_APORTS/device/community/$KERNEL"

@@ -24,14 +24,18 @@ whole delta over `df130e50e7e4`:
 - Source tarball: `linux-postmarketos-qcom-msm8953-v7.1.3-rear-1080-rot.tar.gz`,
   sha512 `f31c3da116eecd97d4bb8bbaea17ca5aa7d5068e6998fde4260ebbe5140f0039a89abe1a153fb4cebdfe288990587393e3134e68e4656fbaf799afd6dbd5127a`.
 
-## Status of the source
+## Source
 
-The source tarball is **not** in this repository, and it is currently only
-published on the maintainer's private Gitea. Therefore:
+The source is public as a GitHub Release asset:
 
-- the supported build uses the pinned, signed package in `artifacts/`;
-- `KERNEL_REBUILD=1` works only if you place the tarball in this directory
-  first (see `docs/BUILD.md`).
+- <https://github.com/scuderiapk/nura-fairphone3/releases/tag/kernel-7.1.3-r34>
+- `linux-postmarketos-qcom-msm8953-v7.1.3-rear-1080-rot.tar.gz`
+- sha512 `f31c3da116eecd97d4bb8bbaea17ca5aa7d5068e6998fde4260ebbe5140f0039a89abe1a153fb4cebdfe288990587393e3134e68e4656fbaf799afd6dbd5127a`
 
-`fetch-source.sh` is a maintainer helper that recreates the tarball from the
-Gitea tag; it points at the private host and is not usable by the public.
+`scripts/fetch-kernel-source.sh` downloads it and verifies that checksum.
+`KERNEL_REBUILD=1 ./scripts/build.sh` calls the fetcher automatically.
+
+The tree is the r34 state (tag `fp3-milestone-2026-11-28`, `d4734538`). Its base
+commit `df130e50e7e4` is not currently reachable in the public msm8953-mainline
+repository, so this tarball is the authoritative snapshot. `fetch-source.sh`
+remains a maintainer helper for recreating the tarball from the original tree.

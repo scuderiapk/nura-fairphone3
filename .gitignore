@@ -5,3 +5,6 @@
 work/
 nura-fp3/
 .DS_Store
+
+# fetched kernel source tarball (GitHub Release asset)
+kernel/linux-postmarketos-qcom-msm8953-*.tar.gz
