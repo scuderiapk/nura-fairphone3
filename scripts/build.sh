@@ -109,6 +109,15 @@ sudo cp -f "$REPO"/keys/*.pub "$EDGE_WORK/config_apk_keys/"
 PRIV=$(sudo find "$EDGE_WORK/config_abuild" -maxdepth 1 -name '*.rsa' | head -1)
 [ -n "$PRIV" ] || die "no abuild signing key generated"
 sudo cp -f "$PRIV.pub" "$EDGE_WORK/config_apk_keys/"
+# A fresh chroot has ~/.abuild as a symlink to the mounted abuild-config, so
+# the key is already visible. A reused chroot may have a real ~/.abuild; copy
+# the key in so abuild-sign finds it either way.
+ABUILD=$EDGE_WORK/chroot_native/home/pmos/.abuild
+if [ ! -L "$ABUILD" ]; then
+    sudo mkdir -p "$ABUILD"
+    sudo cp -f "$PRIV" "$ABUILD/"
+    sudo chown -R 12345:12345 "$ABUILD"
+fi
 
 BOUND=0
 if ! grep -q " $PKGMNT " /proc/mounts; then
