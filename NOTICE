@@ -1,0 +1,20 @@
+Nura for Fairphone 3
+====================
+
+Build scripts, configuration and the Fairphone 3 userspace overlay:
+    GPL-3.0-or-later
+
+Kernel (linux-postmarketos-qcom-msm8953, r34):
+    GPL-2.0-only
+    Derived from the msm8953-mainline kernel tree and Nura/pmaports.
+
+Sensor Registry daemon (overlay/snsregd/snsregd.py, qrtrconst.py):
+    GPL-3.0-or-later
+    Python re-implementation of Yassine Oudjana's sns-reg
+    (gitlab.com/msm8996-mainline/sns-reg).
+
+Nura/pmaports snapshot (pmaports/pmaports-main.tar.gz):
+    package-specific licences, see the individual APKBUILDs.
+
+The pinned kernel package (artifacts/) is included for reproducible builds and
+is distributed under GPL-2.0-only.

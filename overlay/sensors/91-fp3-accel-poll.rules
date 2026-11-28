@@ -1,0 +1,1 @@
+SUBSYSTEM=="iio", ATTR{name}=="qcom-smgr-accel", ENV{IIO_SENSOR_PROXY_TYPE}="iio-poll-accel"

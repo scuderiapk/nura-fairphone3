@@ -1,0 +1,9 @@
+[Unit]
+Description=Drive FP3 front-camera VDIG after the sensor probe
+
+[Timer]
+OnBootSec=30s
+Unit=fp3-vdig.service
+
+[Install]
+WantedBy=timers.target

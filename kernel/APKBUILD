@@ -1,0 +1,67 @@
+# Kernel config based on: defconfig, msm8953.config, and device configs
+maintainer="Barnabas Czeman <barnabas.czeman@postmarketos.org>"
+_flavor="postmarketos-qcom-msm8953"
+pkgname=linux-$_flavor
+pkgver=7.1.3
+pkgrel=34
+pkgdesc="Close to mainline linux kernel for Qualcomm Snapdragon MSM8953"
+arch="aarch64"
+_carch="arm64"
+url="https://github.com/msm8953-mainline/linux"
+license="GPL-2.0-only"
+options="!strip !check !tracedeps
+	pmb:cross-native
+	pmb:kconfigcheck-community
+"
+makedepends="
+	bison
+	clang
+	findutils
+	flex
+	lld
+	llvm
+	openssl-dev
+	perl
+	postmarketos-installkernel
+	python3
+"
+
+_tag="7.1.3-rear-1080-rot"
+
+source="
+	$pkgname-v$_tag.tar.gz
+	config-$_flavor.aarch64
+"
+builddir="$srcdir/linux-$_tag"
+
+prepare() {
+	default_prepare
+	cp "$srcdir/config-$_flavor.$arch" .config
+}
+
+build() {
+	unset LDFLAGS
+	make ARCH="$_carch" LLVM=1 \
+		KBUILD_BUILD_VERSION="$((pkgrel + 1 ))-$_flavor"
+}
+
+package() {
+	mkdir -p "$pkgdir"/boot
+	make install modules_install \
+		ARCH="$_carch" \
+		LLVM=1 \
+		INSTALL_PATH="$pkgdir"/boot \
+		INSTALL_MOD_PATH="$pkgdir"/usr \
+		INSTALL_MOD_STRIP=1
+	rm -f "$pkgdir"/usr/lib/modules/*/build "$pkgdir"/usr/lib/modules/*/source
+	make dtbs_install \
+		ARCH="$_carch" \
+		LLVM=1 \
+		INSTALL_DTBS_PATH="$pkgdir"/boot/dtbs
+	install -Dm644 "$builddir/include/config/kernel.release" \
+		"$pkgdir/usr/share/kernel/$_flavor/kernel.release"
+}
+sha512sums="
+f31c3da116eecd97d4bb8bbaea17ca5aa7d5068e6998fde4260ebbe5140f0039a89abe1a153fb4cebdfe288990587393e3134e68e4656fbaf799afd6dbd5127a  linux-postmarketos-qcom-msm8953-v7.1.3-rear-1080-rot.tar.gz
+09e32aa39e59f3adaa2f44cddaff5bc00927d03bf3837d56209292420d1153f56f6e7a4ad07a63cfc5c9cbbb8c2138605c1209da022afab362f01c446772fcbd  config-postmarketos-qcom-msm8953.aarch64
+"

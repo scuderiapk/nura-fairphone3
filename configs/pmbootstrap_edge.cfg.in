@@ -1,0 +1,35 @@
+[pmbootstrap]
+aports = @APORTS@
+auto_zap_misconfigured_chroots = yes
+boot_size = 512
+build_default_device_arch = False
+build_pkgs_on_install = False
+ccache_size = 5G
+device = qcom-msm8953
+extra_packages = none
+extra_space = 0
+hostname = qcom-msm8953
+is_default_channel = True
+jobs = @JOBS@
+kernel = stable
+keymap =
+locale = en_US.UTF-8
+qemu_redir_stdio = False
+service_manager = systemd
+ssh_keys = False
+sudo_timer = False
+timezone = GMT
+ui = phosh
+ui_extras = False
+user = user
+work = @WORK@
+
+[providers]
+
+[mirrors]
+alpine = http://cdn.alpinelinux.org/
+alpine_custom = none
+pmaports = https://mirror.nura.eco/postmarketos/
+pmaports_custom = none
+systemd = https://mirror.nura.eco/postmarketos/extra-repos/systemd/
+systemd_custom = none

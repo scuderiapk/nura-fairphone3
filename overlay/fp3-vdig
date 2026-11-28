@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+# Drive the front-camera VDIG enable (TLMM GPIO 46) on the Fairphone 3.
+# The mainline fixed-regulator/pinctrl paths do not set this pad's OE bit on
+# this board; a direct TLMM write does. Keep this as a boot-time workaround.
+import os, mmap, struct, sys
+
+BASE = 0x1000000
+PIN = 46
+try:
+    fd = os.open('/dev/mem', os.O_RDWR | os.O_SYNC)
+    m = mmap.mmap(fd, 0x1000, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE,
+                  offset=BASE + 0x1000 * PIN)
+    ctl, io = struct.unpack_from('<II', m, 0)
+    ctl |= (1 << 9)   # OE
+    io |= 1           # output high
+    struct.pack_into('<II', m, 0, ctl, io)
+    try:
+        m.flush()
+    except Exception:
+        pass
+    ctl2, io2 = struct.unpack_from('<II', m, 0)
+    print(f"vdig: ctl=0x{ctl2:08x} io=0x{io2:08x} OE={(ctl2>>9)&1} out={io2&1}")
+except Exception as e:
+    print(f"vdig: failed: {e}", file=sys.stderr)
+    sys.exit(0)

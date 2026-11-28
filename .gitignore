@@ -1,0 +1,7 @@
+# build outputs / scratch
+*.img
+*.s512
+*.raw
+work/
+nura-fp3/
+.DS_Store

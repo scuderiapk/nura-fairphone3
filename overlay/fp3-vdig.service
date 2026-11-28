@@ -1,0 +1,6 @@
+[Unit]
+Description=Fairphone 3 front-camera VDIG enable (TLMM GPIO46)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/fp3-vdig

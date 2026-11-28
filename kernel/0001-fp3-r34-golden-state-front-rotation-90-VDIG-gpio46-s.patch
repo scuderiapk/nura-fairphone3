@@ -1,0 +1,495 @@
+From d473453846d15f11e48b020126b66d40cdfc3df4 Mon Sep 17 00:00:00 2001
+From: owner <owner@localhost>
+Date: Sat, 28 Nov 2026 03:04:31 +0200
+Subject: [PATCH] =?UTF-8?q?fp3:=20r34=20golden=20state=20=E2=80=94=20front?=
+ =?UTF-8?q?=20rotation=2090,=20VDIG=20gpio46=20state,=20rear=201920x1080?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Reconstructed from the r34 build tree (tarball sha512 f31c3da1…).
+Changes, exactly three files:
+- sdm632-fairphone-fp3.dts: front rotation 270 -> 90; add cam_vdig_default
+  (gpio46, drive-strength 2, bias-disable, output-high)
+- s5kgm1sp.c: drop the 2000x1500 y-bin and non-y-bin modes; add 1920x1080
+- s5kgm1sp_regs.h: s5kgm1sp_mode_1920x1080_regs[]
+This is the source of the kernel installed as 7.1.3-r34 on 2026-11-28.
+---
+ .../boot/dts/qcom/sdm632-fairphone-fp3.dts    |  20 +-
+ drivers/media/i2c/s5kgm1sp.c                  |  39 +-
+ drivers/media/i2c/s5kgm1sp_regs.h             | 350 +++++++++++++++++-
+ 3 files changed, 375 insertions(+), 34 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sdm632-fairphone-fp3.dts b/arch/arm64/boot/dts/qcom/sdm632-fairphone-fp3.dts
+index 5da1a9d681ec..ac7b2308e31e 100644
+--- a/arch/arm64/boot/dts/qcom/sdm632-fairphone-fp3.dts
++++ b/arch/arm64/boot/dts/qcom/sdm632-fairphone-fp3.dts
+@@ -300,9 +300,12 @@ camera@10 {
+ 		compatible = "samsung,s5k4h7yx";
+ 		reg = <0x10>;
+ 
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam_vdig_default>;
++
+ 		/* Front (user-facing) sensor, mounted rotated 270 degrees. */
+ 		orientation = <0>;
+-		rotation = <270>;
++		rotation = <90>;
+ 
+ 		reset-gpios = <&tlmm 129 GPIO_ACTIVE_LOW>;
+ 
+@@ -1088,3 +1091,18 @@ wcd9335: codec@1,0 {
+ 		};
+ 	};
+ };
++
++
++/* Front camera VDIG (cam2_dig_1p2) enable is GPIO 46. The fixed regulator
++ * requests it as an output but the pad never leaves input on this board, so
++ * drive it explicitly from a pinctrl state: output-high maps to
++ * PIN_CONFIG_LEVEL, which sets both the value and the OE bit. */
++&tlmm {
++	cam_vdig_default: cam-vdig-default-state {
++		pins = "gpio46";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-disable;
++		output-high;
++	};
++};
+diff --git a/drivers/media/i2c/s5kgm1sp.c b/drivers/media/i2c/s5kgm1sp.c
+index ddb700c16f05..ebac6ab356bc 100644
+--- a/drivers/media/i2c/s5kgm1sp.c
++++ b/drivers/media/i2c/s5kgm1sp.c
+@@ -151,37 +151,14 @@ static const struct s5kgm1sp_mode s5kgm1sp_supported_modes[] = {
+ 			.height = 6000,
+ 		},
+ 	},
+-	/* 2x2-binned modes. The non-ybin 2000x1500 variants the vendor
+-	 * BSP also defines do 2x horizontal binning + 2x vertical
+-	 * row-skipping (BINNING_MODE = 0x0112), which corrupts the
+-	 * SGRBG bayer phase and produces unusable output (visible as
+-	 * red/blue horizontal banding). They have been dropped here so
+-	 * v4l2_find_nearest_size never selects them for 2000x1500.
+-	 * The remaining ybin variants do true 2x2 photon-domain
+-	 * binning (BINNING_MODE = 0x0122). */
+ 	{
+-		.width = 2000,
+-		.height = 1500,
+-		.vts_def = 2132,
+-		.vts_min = 2132,
+-		.llp = 2512,
+-		.link_freq_index = 1,
+-		.reg_list = REGS(s5kgm1sp_mode_2000x1500_ybin_30fps_regs),
+-		.crop = {
+-			.left = 8,
+-			.top = 8,
+-			.width = 8000,
+-			.height = 6000,
+-		},
+-	},
+-	{
+-		.width = 2000,
+-		.height = 1500,
+-		.vts_def = 1600,
+-		.vts_min = 1600,
+-		.llp = 2512,
+-		.link_freq_index = 1,
+-		.reg_list = REGS(s5kgm1sp_mode_2000x1500_ybin_60fps_regs),
++		.width = 1920,
++		.height = 1080,
++		.vts_def = 3194,
++		.vts_min = 3194,
++		.llp = 5024,
++		.link_freq_index = 0,
++		.reg_list = REGS(s5kgm1sp_mode_1920x1080_regs),
+ 		.crop = {
+ 			.left = 8,
+ 			.top = 8,
+@@ -189,7 +166,7 @@ static const struct s5kgm1sp_mode s5kgm1sp_supported_modes[] = {
+ 			.height = 6000,
+ 		},
+ 	},
+-};
++	};
+ 
+ struct s5kgm1sp {
+ 	struct v4l2_subdev sd;
+diff --git a/drivers/media/i2c/s5kgm1sp_regs.h b/drivers/media/i2c/s5kgm1sp_regs.h
+index 51ff43453993..2ab48b5dfb52 100644
+--- a/drivers/media/i2c/s5kgm1sp_regs.h
++++ b/drivers/media/i2c/s5kgm1sp_regs.h
+@@ -1010,6 +1010,352 @@ static const struct cci_reg_sequence s5kgm1sp_mode_4000x3000_regs[] = {
+ 	{ CCI_REG16(0x6f12), 0xa32e },
+ };
+ 
++static const struct cci_reg_sequence s5kgm1sp_mode_1920x1080_regs[] = {
++	/* 1ms delay — handle in driver */
++	{ CCI_REG16(0x6028), 0x4000 }, /* page 0x4000 */
++	{ CCI_REG16(0x6214), 0x7971 }, /* CLK_CFG_0 */
++	{ CCI_REG16(0x6218), 0x7150 }, /* CLK_CFG_1 */
++	{ CCI_REG16(0x0344), 0x0418 }, /* X_ADD_STA */
++	{ CCI_REG16(0x0346), 0x03c8 }, /* Y_ADD_STA */
++	{ CCI_REG16(0x0348), 0x0b97 }, /* X_ADD_END */
++	{ CCI_REG16(0x034a), 0x07ff }, /* Y_ADD_END */
++	{ CCI_REG16(0x034c), 0x0780 }, /* X_OUT_SIZE = 4000 */
++	{ CCI_REG16(0x034e), 0x0438 }, /* Y_OUT_SIZE = 3000 */
++	{ CCI_REG16(0x0350), 0x0000 }, /* X_ADDR_OFFSET */
++	{ CCI_REG16(0x0352), 0x0000 }, /* Y_ADDR_OFFSET */
++	{ CCI_REG16(0x0340), 0x0c7a }, /* FRM_LENGTH_LINES = 3194 */
++	{ CCI_REG16(0x0342), 0x13a0 }, /* LINE_LENGTH_PCK = 5024 */
++	{ CCI_REG16(0x0900), 0x0111 }, /* BINNING_MODE */
++	{ CCI_REG16(0x0380), 0x0001 }, /* X_EVEN_INC */
++	{ CCI_REG16(0x0382), 0x0001 }, /* X_ODD_INC */
++	{ CCI_REG16(0x0384), 0x0001 }, /* Y_EVEN_INC */
++	{ CCI_REG16(0x0386), 0x0001 }, /* Y_ODD_INC */
++	{ CCI_REG16(0x0404), 0x1000 }, /* SCALE_M */
++	{ CCI_REG16(0x0402), 0x1010 }, /* SPATIAL_SAMPLING */
++	{ CCI_REG16(0x0136), 0x1800 }, /* EXCK_FREQ */
++	{ CCI_REG16(0x0304), 0x0006 }, /* PRE_PLL_CLK_DIV */
++	{ CCI_REG16(0x030c), 0x0000 }, /* OP_PIX_CLK_DIV */
++	{ CCI_REG16(0x0306), 0x00f1 }, /* PLL_MULTIPLIER */
++	{ CCI_REG16(0x0302), 0x0001 }, /* VT_SYS_CLK_DIV */
++	{ CCI_REG16(0x0300), 0x0008 }, /* VT_PIX_CLK_DIV */
++	{ CCI_REG16(0x030e), 0x0003 }, /* OP_PRE_PLL_CLK_DIV */
++	{ CCI_REG16(0x0312), 0x0001 }, /* OP_SYS_CLK_DIV */
++	{ CCI_REG16(0x0310), 0x0090 }, /* OP_PLL_MULTIPLIER */
++	{ CCI_REG16(0x6028), 0x2000 }, /* page 0x2000 */
++	{ CCI_REG16(0x602a), 0x1492 }, /* addr 0x1492 */
++	{ CCI_REG16(0x6f12), 0x0078 },
++	{ CCI_REG16(0x602a), 0x0e4e }, /* addr 0x0e4e */
++	{ CCI_REG16(0x6f12), 0x007a },
++	{ CCI_REG16(0x6028), 0x4000 }, /* page 0x4000 */
++	{ CCI_REG16(0x0118), 0x0004 }, /* CSI_DATA_FORMAT */
++	{ CCI_REG16(0x021e), 0x0000 }, /* DIG_GAIN_CTRL */
++	{ CCI_REG16(0x6028), 0x2000 }, /* page 0x2000 */
++	{ CCI_REG16(0x602a), 0x2126 }, /* addr 0x2126 */
++	{ CCI_REG16(0x6f12), 0x0100 },
++	{ CCI_REG16(0x602a), 0x1168 }, /* addr 0x1168 */
++	{ CCI_REG16(0x6f12), 0x0020 },
++	{ CCI_REG16(0x602a), 0x2db6 }, /* addr 0x2db6 */
++	{ CCI_REG16(0x6f12), 0x0001 },
++	{ CCI_REG16(0x602a), 0x1668 }, /* addr 0x1668 */
++	{ CCI_REG16(0x6f12), 0xf0f0 },
++	{ CCI_REG16(0x602a), 0x166a }, /* addr 0x166a */
++	{ CCI_REG16(0x6f12), 0xf0f0 },
++	{ CCI_REG16(0x602a), 0x118a }, /* addr 0x118a */
++	{ CCI_REG16(0x6f12), 0x0802 },
++	{ CCI_REG16(0x602a), 0x151e }, /* addr 0x151e */
++	{ CCI_REG16(0x6f12), 0x0001 },
++	{ CCI_REG16(0x602a), 0x217e }, /* addr 0x217e */
++	{ CCI_REG16(0x6f12), 0x0001 },
++	{ CCI_REG16(0x602a), 0x1520 }, /* addr 0x1520 */
++	{ CCI_REG16(0x6f12), 0x0008 },
++	{ CCI_REG16(0x602a), 0x2522 }, /* addr 0x2522 */
++	{ CCI_REG16(0x6f12), 0x0804 },
++	{ CCI_REG16(0x602a), 0x2524 }, /* addr 0x2524 */
++	{ CCI_REG16(0x6f12), 0x0400 },
++	{ CCI_REG16(0x602a), 0x2568 }, /* addr 0x2568 */
++	{ CCI_REG16(0x6f12), 0x5500 },
++	{ CCI_REG16(0x602a), 0x2588 }, /* addr 0x2588 */
++	{ CCI_REG16(0x6f12), 0x1111 },
++	{ CCI_REG16(0x602a), 0x258c }, /* addr 0x258c */
++	{ CCI_REG16(0x6f12), 0x1111 },
++	{ CCI_REG16(0x602a), 0x25a6 }, /* addr 0x25a6 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x252c }, /* addr 0x252c */
++	{ CCI_REG16(0x6f12), 0x0601 },
++	{ CCI_REG16(0x602a), 0x252e }, /* addr 0x252e */
++	{ CCI_REG16(0x6f12), 0x0605 },
++	{ CCI_REG16(0x602a), 0x25a8 }, /* addr 0x25a8 */
++	{ CCI_REG16(0x6f12), 0x1100 },
++	{ CCI_REG16(0x602a), 0x25ac }, /* addr 0x25ac */
++	{ CCI_REG16(0x6f12), 0x0011 },
++	{ CCI_REG16(0x602a), 0x25b0 }, /* addr 0x25b0 */
++	{ CCI_REG16(0x6f12), 0x1100 },
++	{ CCI_REG16(0x602a), 0x25b4 }, /* addr 0x25b4 */
++	{ CCI_REG16(0x6f12), 0x0011 },
++	{ CCI_REG16(0x602a), 0x15a4 }, /* addr 0x15a4 */
++	{ CCI_REG16(0x6f12), 0x0141 },
++	{ CCI_REG16(0x602a), 0x15a6 }, /* addr 0x15a6 */
++	{ CCI_REG16(0x6f12), 0x0545 },
++	{ CCI_REG16(0x602a), 0x15a8 }, /* addr 0x15a8 */
++	{ CCI_REG16(0x6f12), 0x0649 },
++	{ CCI_REG16(0x602a), 0x15aa }, /* addr 0x15aa */
++	{ CCI_REG16(0x6f12), 0x024d },
++	{ CCI_REG16(0x602a), 0x15ac }, /* addr 0x15ac */
++	{ CCI_REG16(0x6f12), 0x0151 },
++	{ CCI_REG16(0x602a), 0x15ae }, /* addr 0x15ae */
++	{ CCI_REG16(0x6f12), 0x0555 },
++	{ CCI_REG16(0x602a), 0x15b0 }, /* addr 0x15b0 */
++	{ CCI_REG16(0x6f12), 0x0659 },
++	{ CCI_REG16(0x602a), 0x15b2 }, /* addr 0x15b2 */
++	{ CCI_REG16(0x6f12), 0x025d },
++	{ CCI_REG16(0x602a), 0x15b4 }, /* addr 0x15b4 */
++	{ CCI_REG16(0x6f12), 0x0161 },
++	{ CCI_REG16(0x602a), 0x15b6 }, /* addr 0x15b6 */
++	{ CCI_REG16(0x6f12), 0x0565 },
++	{ CCI_REG16(0x602a), 0x15b8 }, /* addr 0x15b8 */
++	{ CCI_REG16(0x6f12), 0x0669 },
++	{ CCI_REG16(0x602a), 0x15ba }, /* addr 0x15ba */
++	{ CCI_REG16(0x6f12), 0x026d },
++	{ CCI_REG16(0x602a), 0x15bc }, /* addr 0x15bc */
++	{ CCI_REG16(0x6f12), 0x0171 },
++	{ CCI_REG16(0x602a), 0x15be }, /* addr 0x15be */
++	{ CCI_REG16(0x6f12), 0x0575 },
++	{ CCI_REG16(0x602a), 0x15c0 }, /* addr 0x15c0 */
++	{ CCI_REG16(0x6f12), 0x0679 },
++	{ CCI_REG16(0x602a), 0x15c2 }, /* addr 0x15c2 */
++	{ CCI_REG16(0x6f12), 0x027d },
++	{ CCI_REG16(0x602a), 0x15c4 }, /* addr 0x15c4 */
++	{ CCI_REG16(0x6f12), 0x0141 },
++	{ CCI_REG16(0x602a), 0x15c6 }, /* addr 0x15c6 */
++	{ CCI_REG16(0x6f12), 0x0545 },
++	{ CCI_REG16(0x602a), 0x15c8 }, /* addr 0x15c8 */
++	{ CCI_REG16(0x6f12), 0x0649 },
++	{ CCI_REG16(0x602a), 0x15ca }, /* addr 0x15ca */
++	{ CCI_REG16(0x6f12), 0x024d },
++	{ CCI_REG16(0x602a), 0x15cc }, /* addr 0x15cc */
++	{ CCI_REG16(0x6f12), 0x0151 },
++	{ CCI_REG16(0x602a), 0x15ce }, /* addr 0x15ce */
++	{ CCI_REG16(0x6f12), 0x0555 },
++	{ CCI_REG16(0x602a), 0x15d0 }, /* addr 0x15d0 */
++	{ CCI_REG16(0x6f12), 0x0659 },
++	{ CCI_REG16(0x602a), 0x15d2 }, /* addr 0x15d2 */
++	{ CCI_REG16(0x6f12), 0x025d },
++	{ CCI_REG16(0x602a), 0x15d4 }, /* addr 0x15d4 */
++	{ CCI_REG16(0x6f12), 0x0161 },
++	{ CCI_REG16(0x602a), 0x15d6 }, /* addr 0x15d6 */
++	{ CCI_REG16(0x6f12), 0x0565 },
++	{ CCI_REG16(0x602a), 0x15d8 }, /* addr 0x15d8 */
++	{ CCI_REG16(0x6f12), 0x0669 },
++	{ CCI_REG16(0x602a), 0x15da }, /* addr 0x15da */
++	{ CCI_REG16(0x6f12), 0x026d },
++	{ CCI_REG16(0x602a), 0x15dc }, /* addr 0x15dc */
++	{ CCI_REG16(0x6f12), 0x0171 },
++	{ CCI_REG16(0x602a), 0x15de }, /* addr 0x15de */
++	{ CCI_REG16(0x6f12), 0x0575 },
++	{ CCI_REG16(0x602a), 0x15e0 }, /* addr 0x15e0 */
++	{ CCI_REG16(0x6f12), 0x0679 },
++	{ CCI_REG16(0x602a), 0x15e2 }, /* addr 0x15e2 */
++	{ CCI_REG16(0x6f12), 0x027d },
++	{ CCI_REG16(0x602a), 0x1a50 }, /* addr 0x1a50 */
++	{ CCI_REG16(0x6f12), 0x0001 },
++	{ CCI_REG16(0x602a), 0x1a54 }, /* addr 0x1a54 */
++	{ CCI_REG16(0x6f12), 0x0100 },
++	{ CCI_REG16(0x6028), 0x4000 }, /* page 0x4000 */
++	{ CCI_REG16(0x0d00), 0x0101 }, /* TAIL_BYTE_0 */
++	{ CCI_REG16(0x0d02), 0x0101 }, /* TAIL_BYTE_1 */
++	{ CCI_REG16(0x0114), 0x0301 }, /* CSI_LANE_MODE */
++	{ CCI_REG16(0xf486), 0x0000 },
++	{ CCI_REG16(0xf488), 0x0000 },
++	{ CCI_REG16(0xf48a), 0x0000 },
++	{ CCI_REG16(0xf48c), 0x0000 },
++	{ CCI_REG16(0xf48e), 0x0000 },
++	{ CCI_REG16(0xf490), 0x0000 },
++	{ CCI_REG16(0xf492), 0x0000 },
++	{ CCI_REG16(0xf494), 0x0000 },
++	{ CCI_REG16(0xf496), 0x0000 },
++	{ CCI_REG16(0xf498), 0x0000 },
++	{ CCI_REG16(0xf49a), 0x0000 },
++	{ CCI_REG16(0xf49c), 0x0000 },
++	{ CCI_REG16(0xf49e), 0x0000 },
++	{ CCI_REG16(0xf4a0), 0x0000 },
++	{ CCI_REG16(0xf4a2), 0x0000 },
++	{ CCI_REG16(0xf4a4), 0x0000 },
++	{ CCI_REG16(0xf4a6), 0x0000 },
++	{ CCI_REG16(0xf4a8), 0x0000 },
++	{ CCI_REG16(0xf4aa), 0x0000 },
++	{ CCI_REG16(0xf4ac), 0x0000 },
++	{ CCI_REG16(0xf4ae), 0x0000 },
++	{ CCI_REG16(0xf4b0), 0x0000 },
++	{ CCI_REG16(0xf4b2), 0x0000 },
++	{ CCI_REG16(0xf4b4), 0x0000 },
++	{ CCI_REG16(0xf4b6), 0x0000 },
++	{ CCI_REG16(0xf4b8), 0x0000 },
++	{ CCI_REG16(0xf4ba), 0x0000 },
++	{ CCI_REG16(0xf4bc), 0x0000 },
++	{ CCI_REG16(0xf4be), 0x0000 },
++	{ CCI_REG16(0xf4c0), 0x0000 },
++	{ CCI_REG16(0xf4c2), 0x0000 },
++	{ CCI_REG16(0xf4c4), 0x0000 },
++	{ CCI_REG16(0x0202), 0x0010 }, /* COARSE_INTEG_TIME */
++	{ CCI_REG16(0x0226), 0x0010 },
++	{ CCI_REG16(0x0204), 0x0020 }, /* ANA_GAIN_GLOBAL */
++	{ CCI_REG16(0x0b06), 0x0101 },
++	{ CCI_REG16(0x6028), 0x2000 }, /* page 0x2000 */
++	{ CCI_REG16(0x602a), 0x107a }, /* addr 0x107a */
++	{ CCI_REG16(0x6f12), 0x1d00 },
++	{ CCI_REG16(0x602a), 0x1074 }, /* addr 0x1074 */
++	{ CCI_REG16(0x6f12), 0x1d00 },
++	{ CCI_REG16(0x602a), 0x0e7c }, /* addr 0x0e7c */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1120 }, /* addr 0x1120 */
++	{ CCI_REG16(0x6f12), 0x0200 },
++	{ CCI_REG16(0x602a), 0x1122 }, /* addr 0x1122 */
++	{ CCI_REG16(0x6f12), 0x0028 },
++	{ CCI_REG16(0x602a), 0x1128 }, /* addr 0x1128 */
++	{ CCI_REG16(0x6f12), 0x0604 },
++	{ CCI_REG16(0x602a), 0x1ac0 }, /* addr 0x1ac0 */
++	{ CCI_REG16(0x6f12), 0x0200 },
++	{ CCI_REG16(0x602a), 0x1ac2 }, /* addr 0x1ac2 */
++	{ CCI_REG16(0x6f12), 0x0002 },
++	{ CCI_REG16(0x602a), 0x1494 }, /* addr 0x1494 */
++	{ CCI_REG16(0x6f12), 0x3d68 },
++	{ CCI_REG16(0x602a), 0x1498 }, /* addr 0x1498 */
++	{ CCI_REG16(0x6f12), 0xf10d },
++	{ CCI_REG16(0x602a), 0x1488 }, /* addr 0x1488 */
++	{ CCI_REG16(0x6f12), 0x0f04 },
++	{ CCI_REG16(0x602a), 0x148a }, /* addr 0x148a */
++	{ CCI_REG16(0x6f12), 0x170b },
++	{ CCI_REG16(0x602a), 0x150e }, /* addr 0x150e */
++	{ CCI_REG16(0x6f12), 0x00c2 },
++	{ CCI_REG16(0x602a), 0x1510 }, /* addr 0x1510 */
++	{ CCI_REG16(0x6f12), 0xc0af },
++	{ CCI_REG16(0x602a), 0x1512 }, /* addr 0x1512 */
++	{ CCI_REG16(0x6f12), 0x00a0 },
++	{ CCI_REG16(0x602a), 0x1486 }, /* addr 0x1486 */
++	{ CCI_REG16(0x6f12), 0x1430 },
++	{ CCI_REG16(0x602a), 0x1490 }, /* addr 0x1490 */
++	{ CCI_REG16(0x6f12), 0x4d09 },
++	{ CCI_REG16(0x602a), 0x149e }, /* addr 0x149e */
++	{ CCI_REG16(0x6f12), 0x01c4 },
++	{ CCI_REG16(0x602a), 0x11cc }, /* addr 0x11cc */
++	{ CCI_REG16(0x6f12), 0x0008 },
++	{ CCI_REG16(0x602a), 0x11ce }, /* addr 0x11ce */
++	{ CCI_REG16(0x6f12), 0x000b },
++	{ CCI_REG16(0x602a), 0x11d0 }, /* addr 0x11d0 */
++	{ CCI_REG16(0x6f12), 0x0003 },
++	{ CCI_REG16(0x602a), 0x11da }, /* addr 0x11da */
++	{ CCI_REG16(0x6f12), 0x0012 },
++	{ CCI_REG16(0x602a), 0x11e6 }, /* addr 0x11e6 */
++	{ CCI_REG16(0x6f12), 0x002a },
++	{ CCI_REG16(0x602a), 0x125e }, /* addr 0x125e */
++	{ CCI_REG16(0x6f12), 0x0048 },
++	{ CCI_REG16(0x602a), 0x11f4 }, /* addr 0x11f4 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x11f8 }, /* addr 0x11f8 */
++	{ CCI_REG16(0x6f12), 0x0016 },
++	{ CCI_REG16(0x6028), 0x4000 }, /* page 0x4000 */
++	{ CCI_REG16(0xf444), 0x05bf },
++	{ CCI_REG16(0xf44a), 0x0008 },
++	{ CCI_REG16(0xf44e), 0x0012 },
++	{ CCI_REG16(0xf46e), 0x40c0 },
++	{ CCI_REG16(0xf470), 0x7809 },
++	{ CCI_REG16(0x6028), 0x2000 }, /* page 0x2000 */
++	{ CCI_REG16(0x602a), 0x1caa }, /* addr 0x1caa */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cac }, /* addr 0x1cac */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cae }, /* addr 0x1cae */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cb0 }, /* addr 0x1cb0 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cb2 }, /* addr 0x1cb2 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cb4 }, /* addr 0x1cb4 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cb6 }, /* addr 0x1cb6 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cb8 }, /* addr 0x1cb8 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cba }, /* addr 0x1cba */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cbc }, /* addr 0x1cbc */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cbe }, /* addr 0x1cbe */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cc0 }, /* addr 0x1cc0 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cc2 }, /* addr 0x1cc2 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cc4 }, /* addr 0x1cc4 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cc6 }, /* addr 0x1cc6 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1cc8 }, /* addr 0x1cc8 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x6000 }, /* addr 0x6000 */
++	{ CCI_REG16(0x6f12), 0x000f },
++	{ CCI_REG16(0x602a), 0x6002 }, /* addr 0x6002 */
++	{ CCI_REG16(0x6f12), 0xffff },
++	{ CCI_REG16(0x602a), 0x6004 }, /* addr 0x6004 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x6006 }, /* addr 0x6006 */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x6008 }, /* addr 0x6008 */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x600a }, /* addr 0x600a */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x600c }, /* addr 0x600c */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x600e }, /* addr 0x600e */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x6010 }, /* addr 0x6010 */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x6012 }, /* addr 0x6012 */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x6014 }, /* addr 0x6014 */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x6016 }, /* addr 0x6016 */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x6018 }, /* addr 0x6018 */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x601a }, /* addr 0x601a */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x601c }, /* addr 0x601c */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x601e }, /* addr 0x601e */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x6020 }, /* addr 0x6020 */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x6022 }, /* addr 0x6022 */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x6024 }, /* addr 0x6024 */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x6026 }, /* addr 0x6026 */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x6028 }, /* addr 0x6028 */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x602a }, /* addr 0x602a */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x602c }, /* addr 0x602c */
++	{ CCI_REG16(0x6f12), 0x1000 },
++	{ CCI_REG16(0x602a), 0x1144 }, /* addr 0x1144 */
++	{ CCI_REG16(0x6f12), 0x0100 },
++	{ CCI_REG16(0x602a), 0x1146 }, /* addr 0x1146 */
++	{ CCI_REG16(0x6f12), 0x1b00 },
++	{ CCI_REG16(0x602a), 0x1080 }, /* addr 0x1080 */
++	{ CCI_REG16(0x6f12), 0x0100 },
++	{ CCI_REG16(0x602a), 0x1084 }, /* addr 0x1084 */
++	{ CCI_REG16(0x6f12), 0x00c0 },
++	{ CCI_REG16(0x602a), 0x108a }, /* addr 0x108a */
++	{ CCI_REG16(0x6f12), 0x00c0 },
++	{ CCI_REG16(0x602a), 0x1090 }, /* addr 0x1090 */
++	{ CCI_REG16(0x6f12), 0x0001 },
++	{ CCI_REG16(0x602a), 0x1092 }, /* addr 0x1092 */
++	{ CCI_REG16(0x6f12), 0x0000 },
++	{ CCI_REG16(0x602a), 0x1094 }, /* addr 0x1094 */
++	{ CCI_REG16(0x6f12), 0xa32e },
++};
++
+ /*
+  * 2000x1500 @30fps — 2x2 sum binning
+  * 344 entries (75 SMIA + 130 Samsung indirect data writes)
+@@ -1870,7 +2216,7 @@ static const struct cci_reg_sequence s5kgm1sp_mode_2000x1500_ybin_30fps_regs[] =
+ 	{ CCI_REG16(0x6028), 0x4000 }, /* page 0x4000 */
+ 	{ CCI_REG16(0x0d00), 0x0101 }, /* TAIL_BYTE_0 */
+ 	{ CCI_REG16(0x0d02), 0x0001 }, /* TAIL_BYTE_1 */
+-	{ CCI_REG16(0x0114), 0x0300 }, /* CSI_LANE_MODE */
++	{ CCI_REG16(0x0114), 0x0301 }, /* CSI_LANE_MODE */
+ 	{ CCI_REG16(0xf486), 0x0000 },
+ 	{ CCI_REG16(0xf488), 0x0000 },
+ 	{ CCI_REG16(0xf48a), 0x0000 },
+@@ -2221,7 +2567,7 @@ static const struct cci_reg_sequence s5kgm1sp_mode_2000x1500_ybin_60fps_regs[] =
+ 	{ CCI_REG16(0x6028), 0x4000 }, /* page 0x4000 */
+ 	{ CCI_REG16(0x0d00), 0x0101 }, /* TAIL_BYTE_0 */
+ 	{ CCI_REG16(0x0d02), 0x0001 }, /* TAIL_BYTE_1 */
+-	{ CCI_REG16(0x0114), 0x0300 }, /* CSI_LANE_MODE */
++	{ CCI_REG16(0x0114), 0x0301 }, /* CSI_LANE_MODE */
+ 	{ CCI_REG16(0xf486), 0x0000 },
+ 	{ CCI_REG16(0xf488), 0x0000 },
+ 	{ CCI_REG16(0xf48a), 0x0000 },
+-- 
+2.47.3
+
