@@ -7,7 +7,7 @@ overlay change.
 ## Reference run
 
 - **Date:** 2026-11-28
-- **How:** a clean work directory (`WORK=/tmp/nura-build`) and this
+- **How:** a fresh work directory (empty `WORK`) and this
   repository's own `scripts/build.sh`, using the pinned pmaports snapshot and
   the pinned kernel package
   (`artifacts/linux-postmarketos-qcom-msm8953-7.1.3-r34.apk`, sha256
@@ -20,6 +20,9 @@ overlay change.
 pass=17 fail=0
 RESULT: PASS
 ```
+
+The whole cycle (fresh build, flash, acceptance) was run twice from the final
+committed tree; both runs produced 17/17.
 
 The 17 checks were: kernel release, kernel package r34, VDIG timer, gpio46 out
 high, front camera `4-0010`, rear camera `3-0010`, 8 video nodes, 18 V4L
