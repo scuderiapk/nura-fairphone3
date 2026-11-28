@@ -9,6 +9,10 @@ it to the phone. It does not require any files from the machine that made the
 original image — everything needed (apart from `pmbootstrap` and the Nura
 package mirror) is in this repo or fetched by `scripts/setup.sh`.
 
+**Write-up:** [A Fairphone 3 that finally does what it promised](https://ttlehto.com/p/nura-fairphone-3)
+— the story behind this repository, and an honest account of what still does
+not work.
+
 > **Scope.** Fairphone 3 / 3+ with the Qualcomm SDM632, the Samsung
 > S5KGM1SP rear camera, the S5K4H7YX front camera and the AW8898 audio
 > amplifier. Other camera/amplifier variants are not supported. The stock
